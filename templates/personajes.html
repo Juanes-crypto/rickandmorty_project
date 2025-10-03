@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rick and Morty - Personajes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .character-card {
+            transition: transform 0.3s ease;
+            margin-bottom: 20px;
+            border: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .character-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+        }
+        .status-alive { border-left: 5px solid #28a745; }
+        .status-dead { border-left: 5px solid #dc3545; }
+        .status-unknown { border-left: 5px solid #6c757d; }
+        .search-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 30px 0;
+            margin-bottom: 30px;
+            border-radius: 10px;
+        }
+        .navbar-brand {
+            font-weight: bold;
+        }
+        .favorite-btn {
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            border: none;
+            color: white;
+            font-weight: bold;
+        }
+        .favorite-btn:hover {
+            background: linear-gradient(45deg, #FFA500, #FF8C00);
+            color: white;
+        }
+        .nav-link.active {
+            font-weight: bold;
+            background-color: rgba(255,255,255,0.1);
+            border-radius: 5px;
+        }
+        .notes-input {
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-rocket me-2"></i>Rick & Morty API
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link {% if current_page == 'home' %}active{% endif %}" href="/">
+                            <i class="fas fa-home me-1"></i>Inicio
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if current_page == 'favorites' %}active{% endif %}" href="/favorites">
+                            <i class="fas fa-star me-1"></i>Favoritos
+                            {% if total_favorites > 0 %}
+                            <span class="badge bg-warning ms-1">{{ total_favorites }}</span>
+                            {% endif %}
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if current_page == 'admin' %}active{% endif %}" href="/admin">
+                            <i class="fas fa-cog me-1"></i>Administración
+                        </a>
+                    </li>
+                </ul>
+                <div class="navbar-text">
+                    <small class="text-light">Personajes: {{ total_characters }} | Favoritos: {{ total_favorites }}</small>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <!-- Header -->
+        <div class="search-container text-white">
+            <div class="container">
+                <h1 class="text-center mb-4">
+                    <i class="fas fa-universe me-2"></i>Explora el Universo de Rick and Morty
+                </h1>
+                
+                <!-- Formulario de búsqueda -->
+                <form action="/search" method="get" class="row g-3 justify-content-center">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <input type="text" 
+                                   class="form-control" 
+                                   name="name" 
+                                   placeholder="Buscar personaje por nombre..." 
+                                   value="{{ search_term or '' }}"
+                                   style="height: 50px; font-size: 1.1rem;">
+                            <button class="btn btn-warning" type="submit" style="height: 50px;">
+                                <i class="fas fa-search me-1"></i> Buscar
+                            </button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Formulario para cambiar cantidad de imágenes -->
+                <form action="/" method="get" class="row g-3 justify-content-center mt-3">
+                    <div class="col-md-4">
+                        <div class="input-group" style="height: 45px;">
+                            <span class="input-group-text bg-light"><i class="fas fa-image"></i></span>
+                            <input type="number" 
+                                   class="form-control" 
+                                   name="limit" 
+                                   value="{{ limit }}" 
+                                   min="1" 
+                                   max="50"
+                                   style="height: 45px;">
+                            <button class="btn btn-info text-white" type="submit" style="height: 45px;">
+                                <i class="fas fa-sync me-1"></i> Actualizar
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Estadísticas -->
+        <div class="container mb-4">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="alert alert-info">
+                        <div class="row text-center">
+                            <div class="col-md-3">
+                                <h4 class="mb-0">{{ total_characters }}</h4>
+                                <small>Personajes mostrados</small>
+                            </div>
+                            <div class="col-md-3">
+                                <h4 class="mb-0">{{ total_favorites }}</h4>
+                                <small>Favoritos guardados</small>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-outline-primary" onclick="loadStats()">
+                                    <i class="fas fa-chart-bar me-1"></i> Estadísticas
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <a href="/favorites" class="btn favorite-btn">
+                                    <i class="fas fa-star me-1"></i> Ver Favoritos
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grid de personajes -->
+        <div class="container">
+            {% if characters %}
+            <div class="row">
+                {% for character in characters %}
+                <div class="col-lg-3 col-md-4 col-sm-6 mb-4">
+                    <div class="card character-card status-{{ character.status.lower() if character.status else 'unknown' }}">
+                        <img src="{{ character.image if character.image else 'https://via.placeholder.com/300x300?text=No+Image' }}" 
+                             class="card-img-top" 
+                             alt="{{ character.name }}"
+                             style="height: 250px; object-fit: cover;"
+                             onerror="this.src='https://via.placeholder.com/300x300/6c757d/ffffff?text=Imagen+No+Disponible'">
+                        
+                        <div class="card-body">
+                            <h5 class="card-title text-primary">{{ character.name }}</h5>
+                            
+                            <!-- BOTÓN DE FAVORITOS CORREGIDO -->
+                            <div class="mb-3">
+                                <div class="favorite-form">
+                                    <input type="hidden" class="character-id" value="{{ character.id }}">
+                                    <input type="hidden" class="character-name" value="{{ character.name }}">
+                                    <input type="hidden" class="character-status" value="{{ character.status }}">
+                                    <input type="hidden" class="character-species" value="{{ character.species }}">
+                                    <input type="hidden" class="character-type" value="{{ character.type }}">
+                                    <input type="hidden" class="character-gender" value="{{ character.gender }}">
+                                    <input type="hidden" class="character-image" value="{{ character.image }}">
+                                    <input type="hidden" class="character-episodes" value="{{ character.episode_count }}">
+                                    
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" 
+                                               class="form-control notes-input" 
+                                               placeholder="Agregar notas..." 
+                                               maxlength="100"
+                                               data-character-id="{{ character.id }}">
+                                        <button type="button" 
+                                                class="btn favorite-btn btn-sm"
+                                                onclick="addToFavorite({{ character.id }})">
+                                            <i class="fas fa-star me-1"></i> Guardar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    <i class="fas fa-heartbeat me-1"></i>
+                                    <strong>Estado:</strong> 
+                                    <span class="badge 
+                                        {% if character.status == 'Alive' %}bg-success
+                                        {% elif character.status == 'Dead' %}bg-danger
+                                        {% else %}bg-secondary{% endif %}">
+                                        {{ character.status if character.status else 'Unknown' }}
+                                    </span>
+                                </small>
+                            </p>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    <i class="fas fa-dna me-1"></i>
+                                    <strong>Especie:</strong> {{ character.species if character.species else 'Unknown' }}
+                                </small>
+                            </p>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    <i class="fas fa-venus-mars me-1"></i>
+                                    <strong>Género:</strong> {{ character.gender if character.gender else 'Unknown' }}
+                                </small>
+                            </p>
+                            {% if character.episode_count %}
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    <i class="fas fa-film me-1"></i>
+                                    <strong>Episodios:</strong> {{ character.episode_count }}
+                                </small>
+                            </p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                <h3>No se encontraron personajes</h3>
+                <p class="text-muted">Intenta con otros términos de búsqueda o carga más personajes</p>
+                <a href="/" class="btn btn-primary">
+                    <i class="fas fa-redo me-1"></i> Volver a cargar
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // FUNCIÓN CORREGIDA PARA AGREGAR FAVORITOS
+        async function addToFavorite(characterId) {
+            console.log('Agregando favorito para characterId:', characterId);
+            
+            // Encontrar el formulario correspondiente al personaje
+            const form = document.querySelector(`.favorite-form input[data-character-id="${characterId}"]`).closest('.favorite-form');
+            
+            // Obtener los valores de los campos hidden
+            const characterData = {
+                character_id: characterId,
+                name: form.querySelector('.character-name').value,
+                status: form.querySelector('.character-status').value,
+                species: form.querySelector('.character-species').value,
+                character_type: form.querySelector('.character-type').value || '',
+                gender: form.querySelector('.character-gender').value,
+                image: form.querySelector('.character-image').value,
+                episode_count: parseInt(form.querySelector('.character-episodes').value) || 0,
+                notes: form.querySelector('.notes-input').value || ''
+            };
+            
+            console.log('Datos a enviar:', characterData);
+            
+            try {
+                const response = await fetch('/favorites/add', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(characterData)
+                });
+                
+                // Verificar si la respuesta es OK
+                if (!response.ok) {
+                    throw new Error(`Error HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                console.log('Respuesta del servidor:', result);
+                
+                if (result.success) {
+                    showAlert('success', result.message);
+                    // Limpiar el campo de notas
+                    form.querySelector('.notes-input').value = '';
+                    
+                    // Actualizar contador en navbar
+                    updateFavoriteCount();
+                    
+                    // Deshabilitar el botón temporalmente para evitar duplicados
+                    const button = form.querySelector('.favorite-btn');
+                    button.disabled = true;
+                    button.innerHTML = '<i class="fas fa-check me-1"></i> Guardado';
+                    setTimeout(() => {
+                        button.disabled = false;
+                        button.innerHTML = '<i class="fas fa-star me-1"></i> Guardar';
+                    }, 3000);
+                    
+                } else {
+                    showAlert('warning', result.message);
+                }
+            } catch (error) {
+                console.error('Error completo:', error);
+                showAlert('danger', 'Error al agregar a favoritos: ' + error.message);
+            }
+        }
+        
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                alert(`📊 Estadísticas de la Base de Datos:\n\n` +
+                      `👥 Total de personajes: ${stats.total_characters}\n` +
+                      `❤️ Personajes vivos: ${stats.alive_characters}\n` +
+                      `👤 Humanos: ${stats.human_characters}\n` +
+                      `⭐ Favoritos guardados: ${stats.total_favorites}`);
+            } catch (error) {
+                alert('Error cargando estadísticas');
+            }
+        }
+        
+        async function updateFavoriteCount() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                // Actualizar el badge en el navbar
+                const favoriteBadge = document.querySelector('.nav-link[href="/favorites"] .badge');
+                if (favoriteBadge) {
+                    favoriteBadge.textContent = stats.total_favorites;
+                } else if (stats.total_favorites > 0) {
+                    // Si no existe el badge, crearlo
+                    const favoriteLink = document.querySelector('.nav-link[href="/favorites"]');
+                    favoriteLink.innerHTML += ` <span class="badge bg-warning ms-1">${stats.total_favorites}</span>`;
+                }
+                
+                // Actualizar el texto en el navbar
+                const navbarText = document.querySelector('.navbar-text');
+                if (navbarText) {
+                    navbarText.innerHTML = `<small class="text-light">Personajes: ${stats.total_characters} | Favoritos: ${stats.total_favorites}</small>`;
+                }
+                
+                // Actualizar el contador en las estadísticas
+                const favoritesCountElement = document.querySelector('.alert-info h4:nth-child(2)');
+                if (favoritesCountElement) {
+                    favoritesCountElement.textContent = stats.total_favorites;
+                }
+                
+            } catch (error) {
+                console.error('Error updating favorite count:', error);
+            }
+        }
+        
+        function showAlert(type, message) {
+            // Remover alertas existentes
+            const existingAlerts = document.querySelectorAll('.custom-alert');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `custom-alert alert alert-${type} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            alertDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'exclamation-circle'} me-2"></i>
+                    <div>${message}</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.body.appendChild(alertDiv);
+            
+            // Auto-remove after 4 seconds
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 4000);
+        }
+        
+        // Permitir agregar favoritos con Enter en el campo de notas
+        document.addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                const notesInput = event.target;
+                if (notesInput.classList.contains('notes-input')) {
+                    const characterId = notesInput.getAttribute('data-character-id');
+                    addToFavorite(parseInt(characterId));
+                }
+            }
+        });
+        
+        // Efectos hover para las tarjetas
+        document.addEventListener('DOMContentLoaded', function() {
+            const cards = document.querySelectorAll('.character-card');
+            cards.forEach(card => {
+                card.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-8px) scale(1.02)';
+                });
+                card.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0) scale(1)';
+                });
+            });
+            
+            // Mostrar mensaje de bienvenida
+            setTimeout(() => {
+                if (window.location.pathname === '/') {
+                    showAlert('info', '💡 Haz clic en "Guardar" para agregar personajes a tus favoritos');
+                }
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Administración - Rick and Morty</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .admin-card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        .admin-card:hover {
+            transform: translateY(-5px);
+        }
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 0;
+        }
+        .action-card {
+            border-left: 5px solid;
+            transition: all 0.3s ease;
+        }
+        .action-card:hover {
+            transform: translateX(5px);
+        }
+        .danger-action {
+            border-left-color: #dc3545;
+        }
+        .warning-action {
+            border-left-color: #ffc107;
+        }
+        .info-action {
+            border-left-color: #0dcaf0;
+        }
+        .success-action {
+            border-left-color: #198754;
+        }
+        .recent-favorites {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .table-hover tbody tr:hover {
+            background-color: rgba(0,0,0,0.025);
+        }
+        .nav-link.active {
+            font-weight: bold;
+            background-color: rgba(255,255,255,0.1);
+            border-radius: 5px;
+        }
+        .badge-status-alive {
+            background-color: #198754;
+        }
+        .badge-status-dead {
+            background-color: #dc3545;
+        }
+        .badge-status-unknown {
+            background-color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-rocket me-2"></i>Rick & Morty API
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">
+                            <i class="fas fa-home me-1"></i>Inicio
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/favorites">
+                            <i class="fas fa-star me-1"></i>Favoritos
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/admin">
+                            <i class="fas fa-cog me-1"></i>Administración
+                        </a>
+                    </li>
+                </ul>
+                <div class="navbar-text">
+                    <small class="text-light">Panel de Administración</small>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <!-- Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h1 class="display-5 fw-bold text-primary">
+                            <i class="fas fa-cog me-2"></i>Panel de Administración
+                        </h1>
+                        <p class="lead text-muted">Gestiona tu colección de Rick and Morty</p>
+                    </div>
+                    <div class="text-end">
+                        <small class="text-muted d-block">Última actualización: {{ now.strftime('%d/%m/%Y %H:%M') if now else '' }}</small>
+                        <button class="btn btn-outline-primary btn-sm" onclick="refreshStats()">
+                            <i class="fas fa-sync-alt me-1"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Estadísticas Principales -->
+        <div class="row mb-4">
+            <div class="col-md-3 mb-3">
+                <div class="card admin-card bg-primary text-white">
+                    <div class="card-body text-center">
+                        <i class="fas fa-users fa-2x mb-3"></i>
+                        <h2 class="stats-number">{{ total_characters }}</h2>
+                        <p class="mb-0">Personajes en BD</p>
+                        <small>Total almacenados</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card admin-card bg-success text-white">
+                    <div class="card-body text-center">
+                        <i class="fas fa-star fa-2x mb-3"></i>
+                        <h2 class="stats-number">{{ total_favorites }}</h2>
+                        <p class="mb-0">Favoritos Guardados</p>
+                        <small>Colección personal</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card admin-card bg-info text-white">
+                    <div class="card-body text-center">
+                        <i class="fas fa-heart fa-2x mb-3"></i>
+                        <h2 class="stats-number">
+                            {{ recent_favorites|selectattr('status', 'equalto', 'Alive')|list|length }}
+                        </h2>
+                        <p class="mb-0">Favoritos Vivos</p>
+                        <small>Estadísticas recientes</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="card admin-card bg-warning text-dark">
+                    <div class="card-body text-center">
+                        <i class="fas fa-history fa-2x mb-3"></i>
+                        <h2 class="stats-number">{{ recent_favorites|length }}</h2>
+                        <p class="mb-0">Recientes</p>
+                        <small>Últimos 10 favoritos</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Acciones de Administración -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card admin-card">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-tools me-2"></i>Acciones de Administración
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <!-- Acción Peligrosa -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card action-card danger-action h-100">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center mb-3">
+                                            <i class="fas fa-trash text-danger fa-2x me-3"></i>
+                                            <h6 class="mb-0 text-danger">Limpieza Total</h6>
+                                        </div>
+                                        <p class="text-muted small mb-3">
+                                            Elimina TODOS los favoritos de la base de datos. Esta acción no se puede deshacer.
+                                        </p>
+                                        <button class="btn btn-outline-danger w-100" onclick="clearAllFavorites()">
+                                            <i class="fas fa-broom me-1"></i> Limpiar Favoritos
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Acción Información -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card action-card info-action h-100">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center mb-3">
+                                            <i class="fas fa-chart-bar text-info fa-2x me-3"></i>
+                                            <h6 class="mb-0 text-info">Estadísticas</h6>
+                                        </div>
+                                        <p class="text-muted small mb-3">
+                                            Ver estadísticas completas y detalladas de la base de datos y favoritos.
+                                        </p>
+                                        <button class="btn btn-outline-info w-100" onclick="loadDetailedStats()">
+                                            <i class="fas fa-chart-pie me-1"></i> Ver Estadísticas
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Acción Gestión -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card action-card success-action h-100">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center mb-3">
+                                            <i class="fas fa-star text-success fa-2x me-3"></i>
+                                            <h6 class="mb-0 text-success">Gestión</h6>
+                                        </div>
+                                        <p class="text-muted small mb-3">
+                                            Ir a la página de favoritos para gestionar individualmente cada personaje.
+                                        </p>
+                                        <a href="/favorites" class="btn btn-outline-success w-100">
+                                            <i class="fas fa-cog me-1"></i> Gestionar Favoritos
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Acción Explorar -->
+                            <div class="col-md-6 col-lg-3">
+                                <div class="card action-card warning-action h-100">
+                                    <div class="card-body">
+                                        <div class="d-flex align-items-center mb-3">
+                                            <i class="fas fa-search text-warning fa-2x me-3"></i>
+                                            <h6 class="mb-0 text-warning">Explorar</h6>
+                                        </div>
+                                        <p class="text-muted small mb-3">
+                                            Volver a la página principal para explorar y agregar más personajes.
+                                        </p>
+                                        <a href="/" class="btn btn-outline-warning w-100">
+                                            <i class="fas fa-rocket me-1"></i> Explorar Personajes
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Favoritos Recientes -->
+        {% if recent_favorites %}
+        <div class="row">
+            <div class="col-12">
+                <div class="card admin-card">
+                    <div class="card-header bg-dark text-white">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">
+                                <i class="fas fa-clock me-2"></i>Favoritos Recientes
+                                <span class="badge bg-warning ms-2">{{ recent_favorites|length }}</span>
+                            </h5>
+                            <small>Últimos 10 agregados</small>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive recent-favorites">
+                            <table class="table table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th><i class="fas fa-user me-1"></i> Personaje</th>
+                                        <th><i class="fas fa-heartbeat me-1"></i> Estado</th>
+                                        <th><i class="fas fa-dna me-1"></i> Especie</th>
+                                        <th><i class="fas fa-film me-1"></i> Episodios</th>
+                                        <th><i class="fas fa-calendar me-1"></i> Fecha</th>
+                                        <th><i class="fas fa-tools me-1"></i> Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for favorite in recent_favorites %}
+                                    <tr id="favorite-row-{{ favorite.id }}">
+                                        <td>
+                                            <div class="d-flex align-items-center">
+                                                <img src="{{ favorite.image }}" 
+                                                     alt="{{ favorite.name }}" 
+                                                     class="rounded me-2"
+                                                     style="width: 40px; height: 40px; object-fit: cover;"
+                                                     onerror="this.src='https://via.placeholder.com/40x40/6c757d/ffffff?text=?'">
+                                                <strong>{{ favorite.name }}</strong>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <span class="badge badge-status-{{ favorite.status.lower() }}">
+                                                {{ favorite.status }}
+                                            </span>
+                                        </td>
+                                        <td>{{ favorite.species }}</td>
+                                        <td>
+                                            <span class="badge bg-secondary">{{ favorite.episode_count }}</span>
+                                        </td>
+                                        <td>
+                                            <small class="text-muted">
+                                                {{ favorite.added_date.strftime('%d/%m/%Y %H:%M') }}
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-danger" 
+                                                        onclick="removeFavorite({{ favorite.id }})"
+                                                        title="Eliminar favorito">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                                <button class="btn btn-outline-info" 
+                                                        onclick="viewFavorite({{ favorite.id }})"
+                                                        title="Ver detalles">
+                                                    <i class="fas fa-eye"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <!-- Estado vacío -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card admin-card">
+                    <div class="card-body text-center py-5">
+                        <i class="fas fa-inbox fa-4x text-muted mb-3"></i>
+                        <h4 class="text-muted">No hay favoritos recientes</h4>
+                        <p class="text-muted mb-4">Los favoritos que agregues aparecerán aquí</p>
+                        <a href="/" class="btn btn-primary btn-lg">
+                            <i class="fas fa-plus me-2"></i> Agregar Primer Favorito
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Información del Sistema -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card admin-card bg-light">
+                    <div class="card-body">
+                        <h6 class="card-title">
+                            <i class="fas fa-info-circle me-2"></i>Información del Sistema
+                        </h6>
+                        <div class="row text-center">
+                            <div class="col-md-3">
+                                <small class="text-muted d-block">Base de Datos</small>
+                                <strong>SQLite</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted d-block">Framework</small>
+                                <strong>FastAPI</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted d-block">Templates</small>
+                                <strong>Jinja2</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted d-block">API Externa</small>
+                                <strong>Rick and Morty API</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Función para eliminar todos los favoritos
+        async function clearAllFavorites() {
+            if (!confirm('🚨 ACCIÓN PELIGROSA\n\n¿Estás ABSOLUTAMENTE seguro de que quieres eliminar TODOS los favoritos?\n\n⚠️ Esta acción NO se puede deshacer.')) {
+                return;
+            }
+            
+            const secondConfirmation = confirm('❌ CONFIRMACIÓN FINAL\n\nSe eliminarán {{ total_favorites }} favoritos permanentemente.\n\n¿Continuar?');
+            if (!secondConfirmation) {
+                showAlert('info', 'Acción cancelada por el usuario');
+                return;
+            }
+            
+            try {
+                showAlert('info', '🔄 Eliminando todos los favoritos...');
+                
+                const response = await fetch('/favorites/clear_all', {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Error HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('success', `✅ ${result.message}`);
+                    // Recargar la página después de 2 segundos
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                } else {
+                    showAlert('danger', `❌ ${result.message}`);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showAlert('danger', `❌ Error al eliminar favoritos: ${error.message}`);
+            }
+        }
+
+        // Función para ver estadísticas detalladas
+        async function loadDetailedStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                const statsMessage = `
+📊 ESTADÍSTICAS DETALLADAS
+
+👥 PERSONAJES EN BD:
+   • Total: ${stats.total_characters}
+   • Vivos: ${stats.alive_characters}
+   • Humanos: ${stats.human_characters}
+
+⭐ FAVORITOS:
+   • Total guardados: ${stats.total_favorites}
+
+💾 BASE DE DATOS:
+   • SQLite - Rick and Morty
+   • Tablas: Characters, FavoriteCharacters
+                `.trim();
+                
+                alert(statsMessage);
+            } catch (error) {
+                showAlert('danger', '❌ Error cargando estadísticas: ' + error.message);
+            }
+        }
+
+        // Función para eliminar un favorito individual
+        async function removeFavorite(favoriteId) {
+            if (!confirm('¿Eliminar este favorito de la colección?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/favorites/remove/${favoriteId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`Error HTTP: ${response.status}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showAlert('success', '✅ ' + result.message);
+                    // Eliminar la fila de la tabla con efecto
+                    const row = document.getElementById(`favorite-row-${favoriteId}`);
+                    if (row) {
+                        row.style.opacity = '0';
+                        row.style.transform = 'translateX(100px)';
+                        setTimeout(() => {
+                            row.remove();
+                            // Actualizar contadores
+                            refreshStats();
+                        }, 500);
+                    }
+                } else {
+                    showAlert('danger', '❌ ' + result.message);
+                }
+            } catch (error) {
+                showAlert('danger', '❌ Error al eliminar favorito: ' + error.message);
+            }
+        }
+
+        // Función para ver detalles de un favorito
+        function viewFavorite(favoriteId) {
+            // Redirigir a la página de favoritos
+            window.location.href = '/favorites';
+        }
+
+        // Función para refrescar estadísticas
+        function refreshStats() {
+            window.location.reload();
+        }
+
+        // Sistema de alertas
+        function showAlert(type, message) {
+            // Remover alertas existentes
+            const existingAlerts = document.querySelectorAll('.custom-admin-alert');
+            existingAlerts.forEach(alert => alert.remove());
+            
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `custom-admin-alert alert alert-${type} alert-dismissible fade show position-fixed`;
+            alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 350px; max-width: 500px;';
+            alertDiv.innerHTML = `
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-${getAlertIcon(type)} me-2"></i>
+                    <div class="flex-grow-1">${message}</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            document.body.appendChild(alertDiv);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (alertDiv.parentNode) {
+                    alertDiv.remove();
+                }
+            }, 5000);
+        }
+
+        function getAlertIcon(type) {
+            const icons = {
+                'success': 'check-circle',
+                'warning': 'exclamation-triangle',
+                'danger': 'exclamation-circle',
+                'info': 'info-circle'
+            };
+            return icons[type] || 'info-circle';
+        }
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🛠️ Panel de Administración cargado');
+            console.log('📊 Estadísticas:', {
+                total_characters: {{ total_characters }},
+                total_favorites: {{ total_favorites }},
+                recent_favorites: {{ recent_favorites|length }}
+            });
+            
+            // Mostrar tooltips
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        });
+    </script>
+</body>
+</html>
